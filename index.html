@@ -1,0 +1,1736 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DeutschMeister — Interactive Goethe B2/C1 PDF Tutor</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap');
+    :root {
+      --paper: #fffdf8;
+      --ink: #1e293b;
+      --brand: #0f766e;
+      --brand-dark: #115e59;
+      --accent: #d97706;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #f4f3ef;
+      color: var(--ink);
+    }
+    .book-paper {
+      font-family: 'Newsreader', Georgia, serif;
+      background: var(--paper);
+      box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.12), inset 0 0 0 1px #e7e5de;
+    }
+    .word-token {
+      cursor: pointer;
+      border-radius: 3px;
+      padding: 0 1px;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .word-token:hover {
+      background: rgba(15, 118, 110, 0.14);
+    }
+    .hl-amber { background: #fef3c7; border-bottom: 2px solid #d97706; }
+    .hl-emerald { background: #d1fae5; border-bottom: 2px solid #059669; }
+    .hl-sky { background: #e0f2fe; border-bottom: 2px solid #0284c7; }
+    .hl-rose { background: #ffe4e6; border-bottom: 2px solid #e11d48; }
+    .blur-trans { filter: blur(5px); transition: filter 0.2s ease; cursor: pointer; }
+    .blur-trans:hover { filter: blur(0); }
+    .flashcard-inner {
+      transition: transform 0.45s cubic-bezier(.4,.2,.2,1);
+      transform-style: preserve-3d;
+    }
+    .flashcard-inner.flipped { transform: rotateY(180deg); }
+    .flashcard-face { backface-visibility: hidden; }
+    .flashcard-back { transform: rotateY(180deg); }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-stone-200">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-9 h-9 rounded-xl bg-teal-700 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="book-open-check" class="w-5 h-5"></i>
+        </div>
+        <div class="leading-tight">
+          <div class="font-bold text-stone-900 text-sm sm:text-base tracking-tight">DeutschMeister</div>
+          <div class="text-[11px] font-medium text-teal-700 hidden sm:block">Goethe <span id="hdr-level">B2</span> → C1 PDF Tutor</div>
+        </div>
+      </div>
+
+      <nav class="flex items-center gap-1 overflow-x-auto no-scrollbar py-1" aria-label="Main navigation">
+        <button data-tab="tutor" class="nav-btn px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5">
+          <i data-lucide="compass" class="w-4 h-4"></i><span>Tutor</span>
+        </button>
+        <button data-tab="book" class="nav-btn px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5">
+          <i data-lucide="file-text" class="w-4 h-4"></i><span>Book Lab</span>
+        </button>
+        <button data-tab="vocab" class="nav-btn px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5">
+          <i data-lucide="layers" class="w-4 h-4"></i><span>Vocab &amp; Drill</span>
+          <span id="nav-vocab-count" class="ml-0.5 text-[10px] bg-stone-200 text-stone-700 px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+        <button data-tab="studio" class="nav-btn px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5">
+          <i data-lucide="mic" class="w-4 h-4"></i><span>4-Skills</span>
+        </button>
+      </nav>
+
+      <button id="open-setup-btn" class="shrink-0 flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold hover:bg-amber-100 transition">
+        <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+        <span id="hdr-days">30d</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-5 sm:py-6">
+
+    <!-- ==================== TAB 1: TUTOR DASHBOARD ==================== -->
+    <section id="tab-tutor" class="tab-panel space-y-5">
+      <!-- Tutor Greeting Banner -->
+      <div class="rounded-2xl bg-gradient-to-br from-teal-800 via-teal-700 to-emerald-700 text-white p-5 sm:p-6 shadow-md">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+          <div class="space-y-2 max-w-2xl">
+            <div class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider bg-white/15 px-2.5 py-1 rounded-full">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+              <span>Responsible Tutor Mode · Active</span>
+            </div>
+            <h1 id="tutor-headline" class="text-2xl sm:text-3xl font-extrabold tracking-tight">30 days to your Goethe B2 exam.</h1>
+            <p id="tutor-message" class="text-teal-50 text-sm sm:text-base leading-relaxed">
+              Let's break your 200-page workbook into calm, doable daily blocks so you finish every chapter with 6 full days left for mock exams and speaking drills.
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2.5 shrink-0">
+            <button onclick="switchTab('book')" class="px-4 py-2.5 rounded-xl bg-white text-teal-900 font-semibold text-sm hover:bg-teal-50 transition flex items-center gap-2 shadow-sm">
+              <i data-lucide="upload" class="w-4 h-4"></i> Open Book / Upload PDF
+            </button>
+            <button onclick="openSetupModal()" class="px-4 py-2.5 rounded-xl bg-teal-900/40 border border-white/25 text-white font-semibold text-sm hover:bg-teal-900/60 transition flex items-center gap-2">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4"></i> Set Deadline
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Row -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-stone-500">
+            <span>Exam Countdown</span>
+            <i data-lucide="calendar-clock" class="w-4 h-4 text-amber-600"></i>
+          </div>
+          <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-stone-900"><span id="kpi-days">30</span> <span class="text-sm font-semibold text-stone-500">days</span></div>
+          <div id="kpi-pace-badge" class="mt-1 text-xs font-semibold text-emerald-700">On track · Balanced pace</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-stone-500">
+            <span>Workbook Progress</span>
+            <i data-lucide="book-open" class="w-4 h-4 text-teal-700"></i>
+          </div>
+          <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-stone-900"><span id="kpi-pages-done">0</span><span class="text-base font-semibold text-stone-400">/<span id="kpi-pages-total">200</span></span></div>
+          <div class="mt-2 h-1.5 bg-stone-100 rounded-full overflow-hidden">
+            <div id="kpi-pages-bar" class="h-full bg-teal-600 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-stone-500">
+            <span>Daily Page Target</span>
+            <i data-lucide="target" class="w-4 h-4 text-sky-600"></i>
+          </div>
+          <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-stone-900"><span id="kpi-ppd">9</span> <span class="text-sm font-semibold text-stone-500">p/day</span></div>
+          <div id="kpi-buffer" class="mt-1 text-xs text-stone-500">6 review/mock days reserved</div>
+        </div>
+
+        <div class="bg-white rounded-2xl p-4 border border-stone-200/80 shadow-sm">
+          <div class="flex items-center justify-between text-xs font-medium text-stone-500">
+            <span>Marked Words &amp; Lines</span>
+            <i data-lucide="bookmark-check" class="w-4 h-4 text-rose-600"></i>
+          </div>
+          <div class="mt-2 text-2xl sm:text-3xl font-extrabold text-stone-900"><span id="kpi-vocab">0</span></div>
+          <div id="kpi-mastered" class="mt-1 text-xs text-stone-500">0 mastered in flashcards</div>
+        </div>
+      </div>
+
+      <!-- Daily Mission + 4-Skill Readiness -->
+      <div class="grid lg:grid-cols-3 gap-4 sm:gap-5">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-stone-200/80 shadow-sm p-5">
+          <div class="flex items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="font-bold text-stone-900 text-lg">Today's Tutor Mission</h2>
+              <p id="mission-subtitle" class="text-xs text-stone-500 mt-0.5">Day 1 of 30 · Complete these to stay exam-ready</p>
+            </div>
+            <span id="mission-score" class="text-xs font-bold px-2.5 py-1 rounded-full bg-teal-50 text-teal-800 border border-teal-200">0 / 5 done</span>
+          </div>
+          <div id="daily-mission-list" class="space-y-2.5"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-5 flex flex-col">
+          <h2 class="font-bold text-stone-900 text-lg mb-1">Goethe Exam Readiness</h2>
+          <p class="text-xs text-stone-500 mb-4">Build balanced strength across all 4 modules</p>
+          <div id="skill-readiness" class="space-y-3.5 flex-1"></div>
+          <button onclick="switchTab('studio')" class="mt-4 w-full py-2.5 rounded-xl bg-stone-900 text-white text-sm font-semibold hover:bg-stone-800 transition">
+            Practice 4-Skills Studio →
+          </button>
+        </div>
+      </div>
+
+      <!-- Adaptive Roadmap Strip -->
+      <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 class="font-bold text-stone-900 text-base">Deadline Study Roadmap</h2>
+            <p class="text-xs text-stone-500">Auto-calculated from your exam deadline &amp; workbook page count (click a day to jump)</p>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-medium text-stone-600">
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-teal-600 inline-block"></span> Study pages</span>
+            <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></span> Review &amp; Mock</span>
+          </div>
+        </div>
+        <div id="roadmap-strip" class="flex gap-2 overflow-x-auto pb-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: BOOK LAB (PDF + ANNOTATIONS) ==================== -->
+    <section id="tab-book" class="tab-panel hidden space-y-4">
+      <!-- Top Control Bar -->
+      <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <label class="cursor-pointer inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs sm:text-sm font-semibold hover:bg-teal-800 transition shadow-sm">
+            <i data-lucide="upload-cloud" class="w-4 h-4"></i>
+            <span>Upload PDF Book</span>
+            <input id="pdf-upload-input" type="file" accept="application/pdf,.pdf" class="hidden" />
+          </label>
+          <button id="load-sample-btn" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-stone-100 text-stone-700 text-xs font-semibold hover:bg-stone-200 transition">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Sample B2 Book
+          </button>
+          <span id="book-title-badge" class="text-xs font-medium text-stone-600 px-2.5 py-1 rounded-lg bg-stone-50 border border-stone-200 max-w-[210px] truncate">
+            Sample: Aspekte Neu B2
+          </span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center rounded-xl border border-stone-200 bg-stone-50 p-0.5 text-xs font-semibold">
+            <button id="mode-text-btn" class="px-2.5 py-1.5 rounded-lg bg-white text-stone-900 shadow-sm">Interactive Text</button>
+            <button id="mode-pdf-btn" class="px-2.5 py-1.5 rounded-lg text-stone-500 hover:text-stone-900">Original PDF</button>
+          </div>
+          <button id="toggle-inline-trans" class="px-2.5 py-1.5 rounded-lg border border-stone-200 text-xs font-semibold text-stone-700 hover:bg-stone-50 flex items-center gap-1.5" title="Show or blur translations to test yourself">
+            <i data-lucide="eye" class="w-3.5 h-3.5"></i><span>Translations: On</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- How to Annotate Tip -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900">
+        <div class="flex items-center gap-2">
+          <i data-lucide="highlighter" class="w-4 h-4 text-amber-700 shrink-0"></i>
+          <span><strong>Click any word</strong> to mark it with a translation, or <strong>select a whole line</strong> and click <strong>"Mark Selection"</strong>. Every note saves automatically to your Vocab Vault.</span>
+        </div>
+        <button id="mark-selection-btn" class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700 transition shrink-0">
+          + Mark Selection / Line
+        </button>
+      </div>
+
+      <!-- Split Workspace: Reader (Left) + Tutor Exercise Panel (Right) -->
+      <div class="grid lg:grid-cols-12 gap-4 items-start">
+        <!-- Reader Pane -->
+        <div class="lg:col-span-7 xl:col-span-8 space-y-3">
+          <!-- Page Nav -->
+          <div class="bg-white rounded-xl border border-stone-200 px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button id="prev-page-btn" class="p-1.5 rounded-lg border border-stone-200 hover:bg-stone-100 disabled:opacity-40" title="Previous Page">
+                <i data-lucide="chevron-left" class="w-4 h-4"></i>
+              </button>
+              <div class="flex items-center gap-1.5 text-xs font-semibold text-stone-700">
+                <span>Page</span>
+                <input id="jump-page-input" type="number" min="1" value="1" class="w-14 px-2 py-1 rounded-lg border border-stone-300 text-center font-bold text-stone-900" />
+                <span>of <span id="reader-total-pages">4</span></span>
+              </div>
+              <button id="next-page-btn" class="p-1.5 rounded-lg border border-stone-200 hover:bg-stone-100 disabled:opacity-40" title="Next Page">
+                <i data-lucide="chevron-right" class="w-4 h-4"></i>
+              </button>
+            </div>
+            <div class="flex items-center gap-2">
+              <button id="speak-page-btn" class="px-2.5 py-1.5 rounded-lg bg-sky-50 text-sky-800 border border-sky-200 text-xs font-semibold hover:bg-sky-100 flex items-center gap-1">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Read Aloud (DE)
+              </button>
+              <button id="mark-page-done-btn" class="px-2.5 py-1.5 rounded-lg bg-stone-100 text-stone-700 text-xs font-semibold hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-1">
+                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i><span>Mark Page Done</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Interactive Text View -->
+          <div id="reader-text-view" class="book-paper rounded-2xl p-5 sm:p-8 min-h-[420px]">
+            <div class="flex items-center justify-between border-b border-stone-200 pb-3 mb-5">
+              <div id="page-chapter-title" class="text-xs font-sans font-bold uppercase tracking-wider text-teal-800">Kapitel 1 · Beruf &amp; Zukunft</div>
+              <span id="page-pdf-status" class="text-[11px] font-sans text-stone-400">Interactive Edition</span>
+            </div>
+            <div id="book-text-container" class="space-y-4 text-[17px] leading-[1.9] text-stone-800 select-text"></div>
+          </div>
+
+          <!-- PDF Canvas View -->
+          <div id="reader-pdf-view" class="hidden bg-stone-200/70 rounded-2xl p-4 min-h-[420px] flex flex-col items-center justify-center overflow-auto">
+            <canvas id="pdf-canvas" class="max-w-full rounded-lg shadow-md bg-white"></canvas>
+            <p id="pdf-canvas-hint" class="text-xs text-stone-600 mt-3 text-center">Upload a PDF workbook to render original pages here alongside interactive text annotations.</p>
+          </div>
+        </div>
+
+        <!-- Right Sidebar: Exercises, Answer Key & Page Notes -->
+        <div class="lg:col-span-5 xl:col-span-4 space-y-4">
+          <!-- Page Annotations -->
+          <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm text-stone-900 flex items-center gap-1.5">
+                <i data-lucide="bookmark" class="w-4 h-4 text-amber-600"></i> Marked on Page <span id="sidebar-page-num">1</span>
+              </h3>
+              <span id="page-ann-count" class="text-xs font-semibold text-stone-500">0 items</span>
+            </div>
+            <div id="page-annotations-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+            <button id="add-manual-note-btn" class="mt-3 w-full py-2 rounded-xl border border-dashed border-stone-300 text-xs font-semibold text-stone-600 hover:bg-stone-50 transition">
+              + Add Word or Line Translation Manually
+            </button>
+          </div>
+
+          <!-- Exercise & Answer Key Workspace -->
+          <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm text-stone-900 flex items-center gap-1.5">
+                <i data-lucide="pen-tool" class="w-4 h-4 text-teal-700"></i> Exercise &amp; Answer Key
+              </h3>
+              <button id="toggle-add-ex-btn" class="text-xs font-semibold text-teal-700 hover:underline">+ New Task</button>
+            </div>
+
+            <!-- Add Custom Exercise Form (for uploaded PDFs) -->
+            <div id="add-exercise-form" class="hidden mb-3 p-3 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+              <input id="new-ex-title" type="text" placeholder="Task label (e.g. Übung 3b)" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-stone-300" />
+              <textarea id="new-ex-prompt" rows="2" placeholder="Question / instruction from your book..." class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-stone-300"></textarea>
+              <input id="new-ex-key" type="text" placeholder="Answer key (paste from back of book)" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-stone-300" />
+              <div class="flex justify-end gap-2">
+                <button id="cancel-ex-btn" class="px-2.5 py-1 text-xs font-semibold text-stone-500">Cancel</button>
+                <button id="save-ex-btn" class="px-3 py-1 rounded-lg bg-teal-700 text-white text-xs font-semibold">Save Exercise</button>
+              </div>
+            </div>
+
+            <div id="exercises-list" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: VOCAB & DRILL VAULT ==================== -->
+    <section id="tab-vocab" class="tab-panel hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-stone-900">Vocabulary &amp; Translation Vault</h2>
+          <p class="text-xs sm:text-sm text-stone-500">Every German word and full line you mark in Book Lab feeds your flashcards &amp; listening drills.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="inline-flex rounded-xl border border-stone-200 bg-white p-1 text-xs font-semibold">
+            <button data-vmode="list" class="vmode-btn px-3 py-1.5 rounded-lg bg-teal-700 text-white">All Notes</button>
+            <button data-vmode="flashcards" class="vmode-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900">Flashcards</button>
+            <button data-vmode="dictation" class="vmode-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900">Listen Drill</button>
+          </div>
+          <button id="export-csv-btn" class="px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs font-semibold text-stone-700 hover:bg-stone-50 flex items-center gap-1.5">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Mode: List -->
+      <div id="vocab-mode-list" class="space-y-3">
+        <div class="flex flex-wrap gap-2">
+          <input id="vocab-search" type="search" placeholder="Search German word, translation, or note..." class="flex-1 min-w-[200px] px-3.5 py-2 rounded-xl bg-white border border-stone-200 text-sm" />
+          <select id="vocab-filter" class="px-3 py-2 rounded-xl bg-white border border-stone-200 text-sm font-medium text-stone-700">
+            <option value="all">All Types</option>
+            <option value="word">Single Words</option>
+            <option value="line">Whole Lines / Sentences</option>
+            <option value="Redemittel">Redemittel (Connectors)</option>
+          </select>
+        </div>
+        <div id="vocab-grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- Mode: Flashcards -->
+      <div id="vocab-mode-flashcards" class="hidden max-w-xl mx-auto py-4">
+        <div class="text-center mb-3 text-xs font-semibold text-stone-500">
+          Card <span id="fc-index">1</span> of <span id="fc-total">1</span> · Click card to flip
+        </div>
+        <div id="flashcard-wrap" class="relative h-64 cursor-pointer" style="perspective: 1000px;">
+          <div id="flashcard-inner" class="flashcard-inner relative w-full h-full">
+            <div class="flashcard-face absolute inset-0 bg-white rounded-3xl border border-stone-200 shadow-lg p-6 flex flex-col items-center justify-center text-center">
+              <span id="fc-type" class="text-[11px] uppercase tracking-wider font-bold text-teal-700 bg-teal-50 px-2.5 py-1 rounded-full mb-3">word</span>
+              <div id="fc-front" class="text-2xl sm:text-3xl font-bold text-stone-900 leading-snug"></div>
+              <button id="fc-speak-btn" type="button" class="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-sky-50 text-sky-800 text-xs font-semibold hover:bg-sky-100">
+                <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Hear German
+              </button>
+            </div>
+            <div class="flashcard-face flashcard-back absolute inset-0 bg-teal-800 text-white rounded-3xl shadow-lg p-6 flex flex-col items-center justify-center text-center">
+              <div class="text-[11px] uppercase tracking-wider font-semibold text-teal-200 mb-2">Translation</div>
+              <div id="fc-back" class="text-xl sm:text-2xl font-bold leading-snug"></div>
+              <div id="fc-note" class="mt-3 text-sm text-teal-100 italic"></div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-5 grid grid-cols-3 gap-2.5">
+          <button onclick="rateFlashcard('again')" class="py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 font-semibold text-sm hover:bg-rose-100">Again</button>
+          <button onclick="rateFlashcard('good')" class="py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 font-semibold text-sm hover:bg-amber-100">Good</button>
+          <button onclick="rateFlashcard('easy')" class="py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-sm hover:bg-emerald-100">Mastered ✓</button>
+        </div>
+      </div>
+
+      <!-- Mode: Listening Dictation Drill -->
+      <div id="vocab-mode-dictation" class="hidden max-w-xl mx-auto bg-white rounded-2xl border border-stone-200 shadow-sm p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-stone-900">Hören &amp; Write Dictation</h3>
+          <span id="dict-progress" class="text-xs font-semibold text-stone-500">Item 1</span>
+        </div>
+        <p class="text-sm text-stone-600">Press play to hear one of your saved German words or sentences, then type exactly what you hear.</p>
+        <div class="flex flex-wrap gap-2">
+          <button id="dict-play-normal" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-semibold hover:bg-sky-700 flex items-center gap-2">
+            <i data-lucide="play" class="w-4 h-4"></i> Play (1.0x)
+          </button>
+          <button id="dict-play-slow" class="px-4 py-2 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 text-sm font-semibold hover:bg-sky-100 flex items-center gap-2">
+            <i data-lucide="snail" class="w-4 h-4"></i> Slow (0.75x)
+          </button>
+        </div>
+        <input id="dict-input" type="text" placeholder="Type what you heard in German..." class="w-full px-3.5 py-2.5 rounded-xl border border-stone-300 text-sm" />
+        <div class="flex items-center gap-2">
+          <button id="dict-check-btn" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800">Check Answer</button>
+          <button id="dict-next-btn" class="px-4 py-2 rounded-xl bg-stone-100 text-stone-700 text-sm font-semibold hover:bg-stone-200">Next Item →</button>
+        </div>
+        <div id="dict-feedback" class="hidden p-3 rounded-xl text-sm"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 4-SKILLS EXAM STUDIO ==================== -->
+    <section id="tab-studio" class="tab-panel hidden space-y-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-stone-900">Goethe B2 → C1 Four-Skills Studio</h2>
+          <p class="text-xs sm:text-sm text-stone-500">Train Schreiben, Sprechen, Hören, and Lesen with structured timers &amp; C1-upgrade phrases.</p>
+        </div>
+        <div class="inline-flex rounded-xl border border-stone-200 bg-white p-1 text-xs font-semibold overflow-x-auto no-scrollbar">
+          <button data-smode="schreiben" class="smode-btn px-3 py-1.5 rounded-lg bg-teal-700 text-white whitespace-nowrap">Schreiben</button>
+          <button data-smode="sprechen" class="smode-btn px-3 py-1.5 rounded-lg text-stone-600 whitespace-nowrap">Sprechen</button>
+          <button data-smode="hoeren" class="smode-btn px-3 py-1.5 rounded-lg text-stone-600 whitespace-nowrap">Hören</button>
+          <button data-smode="lesen" class="smode-btn px-3 py-1.5 rounded-lg text-stone-600 whitespace-nowrap">Lesen Tips</button>
+        </div>
+      </div>
+
+      <!-- Schreiben -->
+      <div id="studio-schreiben" class="grid lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-stone-200/80 shadow-sm p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-teal-700">Goethe B2/C1 · Teil 1</span>
+              <h3 id="write-prompt-title" class="font-bold text-stone-900 text-base">Forumbeitrag: Homeoffice für alle?</h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="write-timer" class="font-mono text-sm font-bold px-2.5 py-1 rounded-lg bg-stone-100 text-stone-800">25:00</span>
+              <button id="write-timer-btn" class="px-3 py-1 rounded-lg bg-teal-700 text-white text-xs font-semibold">Start</button>
+              <button id="write-next-prompt" class="px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-semibold text-stone-600 hover:bg-stone-50">Switch Prompt</button>
+            </div>
+          </div>
+          <p id="write-prompt-body" class="text-sm text-stone-600 bg-stone-50 p-3.5 rounded-xl border border-stone-200/80"></p>
+          <textarea id="write-textarea" rows="10" placeholder="Sehr geehrte Redaktion / Hallo zusammen,&#10;&#10;ich möchte mich heute zum Thema ... äußern." class="w-full p-4 rounded-xl border border-stone-300 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-teal-600"></textarea>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="font-semibold text-stone-600">
+              Words: <span id="write-word-count" class="text-stone-900">0</span> <span class="text-stone-400">(Goal: 150–250 words for B2, 230+ for C1)</span>
+            </div>
+            <div class="flex gap-2">
+              <button id="save-writing-btn" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Save Draft (+Skill)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-4">
+            <h4 class="font-bold text-sm text-stone-900 mb-2">Redemittel (Click to Insert)</h4>
+            <p class="text-[11px] text-stone-500 mb-2.5">High-scoring B2→C1 connectors</p>
+            <div id="redemittel-buttons" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-4">
+            <h4 class="font-bold text-sm text-stone-900 mb-2">Goethe Rubric Self-Check</h4>
+            <div id="write-checklist" class="space-y-2 text-xs text-stone-700"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sprechen -->
+      <div id="studio-sprechen" class="hidden grid lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 bg-white rounded-2xl border border-stone-200/80 shadow-sm p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700">Goethe B2/C1 · Vortrag</span>
+              <h3 id="speak-topic-title" class="font-bold text-stone-900 text-lg">Digitalisierung an Schulen</h3>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="speak-timer" class="font-mono text-sm font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200">03:30</span>
+              <button id="speak-next-topic" class="px-2.5 py-1 rounded-lg border border-stone-200 text-xs font-semibold">Next Topic</button>
+            </div>
+          </div>
+          <ul id="speak-bullets" class="text-sm text-stone-700 list-disc pl-5 space-y-1 bg-stone-50 p-4 rounded-xl border border-stone-200/70"></ul>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button id="speak-record-btn" class="px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 flex items-center gap-2">
+              <i data-lucide="mic" class="w-4 h-4"></i><span>Start Speaking (de-DE)</span>
+            </button>
+            <button id="speak-read-sample-btn" class="px-4 py-2.5 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 text-sm font-semibold hover:bg-sky-100 flex items-center gap-2">
+              <i data-lucide="volume-2" class="w-4 h-4"></i> Hear Model Intro
+            </button>
+          </div>
+          <div>
+            <div class="text-xs font-semibold text-stone-500 mb-1">Live German Transcript / Speaking Notes</div>
+            <textarea id="speak-transcript" rows="6" placeholder="Start speaking with your microphone (or type your talking points here to practice)..." class="w-full p-3.5 rounded-xl border border-stone-300 text-sm leading-relaxed"></textarea>
+            <div id="speak-status" class="text-xs text-stone-500 mt-1"></div>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-4 space-y-3">
+          <h4 class="font-bold text-sm text-stone-900">Structure to Hit C1 Fluency</h4>
+          <div class="space-y-2 text-xs text-stone-700 leading-relaxed">
+            <div class="p-2.5 rounded-lg bg-stone-50"><strong>1. Einstieg:</strong> „In meinem Vortrag möchte ich beleuchten, inwiefern …“</div>
+            <div class="p-2.5 rounded-lg bg-stone-50"><strong>2. Alternativen:</strong> „Einerseits besteht die Möglichkeit, …, andererseits …“</div>
+            <div class="p-2.5 rounded-lg bg-stone-50"><strong>3. Abwägung:</strong> „Wenn man die Vor- und Nachteile gegeneinander abwägt, fällt auf, dass …“</div>
+            <div class="p-2.5 rounded-lg bg-stone-50"><strong>4. Schluss:</strong> „Zusammenfassend lässt sich festhalten, dass …“</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hören -->
+      <div id="studio-hoeren" class="hidden max-w-3xl bg-white rounded-2xl border border-stone-200/80 shadow-sm p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-sky-700">Hören Training (de-DE Speech)</span>
+            <h3 id="listen-title" class="font-bold text-stone-900 text-lg">Podcast: Nachhaltiger Tourismus in den Alpen</h3>
+          </div>
+          <div class="flex gap-2">
+            <button id="listen-play-btn" class="px-3.5 py-2 rounded-xl bg-sky-600 text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-sky-700">
+              <i data-lucide="play" class="w-4 h-4"></i> Play Audio
+            </button>
+            <button id="listen-stop-btn" class="px-3 py-2 rounded-xl bg-stone-100 text-stone-700 text-xs font-semibold hover:bg-stone-200">Stop</button>
+          </div>
+        </div>
+        <div id="listen-questions" class="space-y-4"></div>
+        <div class="flex items-center justify-between pt-2 border-t border-stone-200">
+          <button id="listen-toggle-transcript" class="text-xs font-semibold text-sky-700 hover:underline">Show German Transcript</button>
+          <button id="listen-check-btn" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800">Check Answers</button>
+        </div>
+        <p id="listen-transcript" class="hidden text-sm leading-relaxed text-stone-700 bg-stone-50 p-4 rounded-xl border border-stone-200"></p>
+      </div>
+
+      <!-- Lesen Strategy -->
+      <div id="studio-lesen" class="hidden grid md:grid-cols-2 gap-4">
+        <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-5 space-y-2.5">
+          <h3 class="font-bold text-stone-900">Goethe B2 Lesen Strategy (65 min)</h3>
+          <p class="text-sm text-stone-600 leading-relaxed">In the exam, never translate word-by-word first. Use a <strong>2-pass method</strong> inside Book Lab:</p>
+          <ul class="text-sm text-stone-700 space-y-1.5 list-disc pl-5">
+            <li><strong>Pass 1 (Global):</strong> Turn <em>Translations: Blur</em> ON, read for the main idea and answer the exercise using context clues.</li>
+            <li><strong>Pass 2 (Deep):</strong> Reveal your answer key, then click unknown verbs/connectors and mark full sentences to save to your Vault.</li>
+            <li><strong>Watch distractors:</strong> Goethe loves synonyms (e.g., <em>einschränken</em> ↔ <em>reduzieren</em>) and subtle negations (<em>kaum, keineswegs, eher nicht</em>).</li>
+          </ul>
+        </div>
+        <div class="bg-white rounded-2xl border border-stone-200/80 shadow-sm p-5 space-y-2.5">
+          <h3 class="font-bold text-stone-900">Bridging B2 → C1 Communication</h3>
+          <ul class="text-sm text-stone-700 space-y-1.5 list-disc pl-5">
+            <li>Replace basic verbs with <strong>Nomen-Verb-Verbindungen</strong> (e.g., <em>zur Verfügung stellen, in Kauf nehmen, Rücksicht nehmen auf</em>).</li>
+            <li>Mark entire clauses, not just isolated nouns — always save nouns with <strong>article + plural</strong> (<em>die Herausforderung, -en</em>).</li>
+            <li>Practice 3 minutes of aloud <strong>Schattenlesen</strong> (shadowing) daily using the <em>Read Aloud (DE)</em> button in Book Lab.</li>
+          </ul>
+          <button onclick="switchTab('book')" class="mt-2 px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800">Return to Book Lab →</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== MODAL: MARK WORD / LINE ==================== -->
+  <div id="mark-modal" class="hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-stone-200 max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-stone-900 text-base">Mark German Word / Line</h3>
+        <button id="close-mark-modal" class="p-1 rounded-lg hover:bg-stone-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-semibold text-stone-600">German word or full line</label>
+          <div class="flex gap-2 mt-1">
+            <textarea id="mk-german" rows="2" class="flex-1 px-3 py-2 rounded-xl border border-stone-300 text-sm font-medium"></textarea>
+            <button id="mk-speak-btn" type="button" class="px-3 rounded-xl bg-sky-50 border border-sky-200 text-sky-800 hover:bg-sky-100" title="Pronounce">
+              <i data-lucide="volume-2" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-stone-600">Your English Translation / Meaning</label>
+          <input id="mk-translation" type="text" placeholder="e.g. challenge / to take into account" class="w-full mt-1 px-3 py-2 rounded-xl border border-stone-300 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold text-stone-600">Category</label>
+            <select id="mk-type" class="w-full mt-1 px-2.5 py-2 rounded-xl border border-stone-300 text-sm">
+              <option value="word">Word (der/die/das / Verb)</option>
+              <option value="line">Whole Line / Sentence</option>
+              <option value="Redemittel">Redemittel / Phrase</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-stone-600">Highlight Color</label>
+            <div class="flex items-center gap-2 mt-2">
+              <button type="button" data-color="amber" class="mk-color w-7 h-7 rounded-full bg-amber-300 border-2 border-stone-900"></button>
+              <button type="button" data-color="emerald" class="mk-color w-7 h-7 rounded-full bg-emerald-300 border-2 border-transparent"></button>
+              <button type="button" data-color="sky" class="mk-color w-7 h-7 rounded-full bg-sky-300 border-2 border-transparent"></button>
+              <button type="button" data-color="rose" class="mk-color w-7 h-7 rounded-full bg-rose-300 border-2 border-transparent"></button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-stone-600">Grammar / Memory Note (optional)</label>
+          <input id="mk-note" type="text" placeholder="e.g. die Herausforderung, -en · takes Genitiv" class="w-full mt-1 px-3 py-2 rounded-xl border border-stone-300 text-sm" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="cancel-mark-btn" class="px-4 py-2 rounded-xl text-sm font-semibold text-stone-600 hover:bg-stone-100">Cancel</button>
+        <button id="save-mark-btn" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800">Save to Book &amp; Vault</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: EXAM DEADLINE SETUP ==================== -->
+  <div id="setup-modal" class="hidden fixed inset-0 z-50 bg-stone-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-stone-200 max-w-md w-full p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-stone-900 text-base">Configure Your Exam Deadline</h3>
+        <button id="close-setup-modal" class="p-1 rounded-lg hover:bg-stone-100"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="text-xs font-semibold text-stone-600">Target Goethe Level</label>
+          <select id="setup-level" class="w-full mt-1 px-3 py-2 rounded-xl border border-stone-300 text-sm font-semibold">
+            <option value="B2">Goethe-Zertifikat B2</option>
+            <option value="C1">Goethe-Zertifikat C1</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-xs font-semibold text-stone-600">Days Until Exam</label>
+            <input id="setup-days" type="number" min="3" max="365" class="w-full mt-1 px-3 py-2 rounded-xl border border-stone-300 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="text-xs font-semibold text-stone-600">Total Book Pages</label>
+            <input id="setup-pages" type="number" min="1" max="1500" class="w-full mt-1 px-3 py-2 rounded-xl border border-stone-300 text-sm font-bold" />
+          </div>
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-stone-600">Workbook Pages Already Completed</label>
+          <input id="setup-done-pages" type="number" min="0" max="1500" class="w-full mt-1 px-3 py-2 rounded-xl border border-stone-300 text-sm" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold text-stone-600">Daily Study Time (minutes)</label>
+          <input id="setup-minutes" type="number" min="15" max="360" step="15" class="w-full mt-1 px-3 py-2 rounded-xl border border-stone-300 text-sm" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button id="reset-demo-btn" class="mr-auto px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50">Reset Data</button>
+        <button id="save-setup-btn" class="px-4 py-2 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800">Update Study Plan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-stone-900 text-white text-xs sm:text-sm font-medium shadow-lg"></div>
+
+  <script>
+    // Safe PDF.js worker setup
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    const STORAGE_KEY = 'deutschmeister_b2c1_v1';
+
+    // Built-in authentic sample Goethe B2 workbook pages
+    const SAMPLE_BOOK = {
+      title: 'Sample: Aspekte Neu B2 (Workbook)',
+      totalPlannedPages: 200,
+      pages: [
+        {
+          page: 1,
+          chapter: 'Kapitel 1 · Arbeit & Digitalisierung',
+          paragraphs: [
+            'Immer mehr Unternehmen in Deutschland stellen ihren Mitarbeitenden die Möglichkeit zur Verfügung, zumindest teilweise im Homeoffice zu arbeiten.',
+            'Diese Entwicklung bringt sowohl erhebliche Vorteile als auch neue Herausforderungen mit sich. Einerseits gewinnen Berufstätige wertvolle Zeit, da der tägliche Pendelverkehr entfällt. Andererseits fällt es vielen schwer, eine klare Grenze zwischen Berufs- und Privatleben zu ziehen.',
+            'Experten betonen daher, dass klare Vereinbarungen und gegenseitiges Vertrauen entscheidend sind, damit flexibles Arbeiten langfristig funktioniert.'
+          ],
+          exercises: [
+            {
+              id: 's1-e1',
+              title: 'Aufgabe 1a · Leseverstehen',
+              prompt: 'Welcher Nachteil des Homeoffice wird im Text genannt?',
+              answerKey: 'Es fällt vielen schwer, eine klare Grenze zwischen Berufs- und Privatleben zu ziehen.',
+              userAnswer: '',
+              solved: false,
+              showKey: false
+            },
+            {
+              id: 's1-e2',
+              title: 'Aufgabe 1b · Wortschatz (Nomen-Verb)',
+              prompt: 'Ergänzen Sie: „Das Unternehmen stellt den Mitarbeitenden Laptops zur ___________.“',
+              answerKey: 'Verfügung (zur Verfügung stellen = to make available / provide).',
+              userAnswer: '',
+              solved: false,
+              showKey: false
+            }
+          ]
+        },
+        {
+          page: 2,
+          chapter: 'Kapitel 1 · Bildung & Lebenslanges Lernen',
+          paragraphs: [
+            'Wer heute beruflich erfolgreich bleiben möchte, kommt um lebenslanges Lernen kaum noch herum. Durch den schnellen technologischen Wandel veralten Fachkenntnisse wesentlich schneller als früher.',
+            'Deshalb nehmen viele Erwachsene berufsbegleitende Weiterbildungen in Anspruch oder erlernen eine neue Fremdsprache, um ihre Karrierechancen nachhaltig zu verbessern.',
+            'Besonders gefragt sind dabei soziale Kompetenzen wie Kommunikationsfähigkeit, Teamgeist und die Bereitschaft, konstruktiv mit Veränderungen umzugehen.'
+          ],
+          exercises: [
+            {
+              id: 's2-e1',
+              title: 'Aufgabe 2 · Grammatik (Konnektoren)',
+              prompt: 'Verbinden Sie mit „um ... zu“: „Viele lernen Deutsch. Sie wollen in Deutschland arbeiten.“',
+              answerKey: 'Viele lernen Deutsch, um in Deutschland zu arbeiten.',
+              userAnswer: '',
+              solved: false,
+              showKey: false
+            }
+          ]
+        },
+        {
+          page: 3,
+          chapter: 'Kapitel 2 · Umwelt & Mobilität',
+          paragraphs: [
+            'In vielen Großstädten wird heftig darüber diskutiert, wie der innerstädtische Verkehr umweltfreundlicher gestaltet werden kann. Während die einen für den Ausbau von Radwegen plädieren, fürchten andere wirtschaftliche Nachteile für den Einzelhandel.',
+            'Ein vielversprechender Ansatz besteht darin, den öffentlichen Nahverkehr attraktiver und preiswerter zu machen. Nur wenn Busse und Bahnen zuverlässig verkehren, sind Autofahrer bereit, ihr Fahrzeug stehen zu lassen.'
+          ],
+          exercises: [
+            {
+              id: 's3-e1',
+              title: 'Aufgabe 3 · Redemittel (Erörterung)',
+              prompt: 'Übersetzen Sie ins Deutsche: "While some advocate for more bike lanes, others fear disadvantages."',
+              answerKey: 'Während die einen für den Ausbau von Radwegen plädieren, fürchten andere Nachteile.',
+              userAnswer: '',
+              solved: false,
+              showKey: false
+            }
+          ]
+        },
+        {
+          page: 4,
+          chapter: 'Kapitel 2 · Antwortbogen & Selbstkontrolle (Sample Key)',
+          paragraphs: [
+            'Nutzen Sie diese Seite als Muster für Ihren eigenen Lösungsschlüssel. In Ihrem hochgeladenen 200-Seiten-PDF können Sie auf jeder Übungsseite eigene Lösungen aus dem Anhang hinzufügen.',
+            'Tipp für B2→C1: Markieren Sie ganze Ausdrücke wie „in Anspruch nehmen“ statt nur „Anspruch“. So sprechen Sie im Examen viel flüssiger und idiomatischer.'
+          ],
+          exercises: [
+            {
+              id: 's4-e1',
+              title: 'Selbstcheck · C1 Upgrade',
+              prompt: 'Ersetzen Sie „benutzen“ durch eine gehobene Nomen-Verb-Verbindung aus dem Text.',
+              answerKey: 'etwas in Anspruch nehmen (to make use of / avail oneself of).',
+              userAnswer: '',
+              solved: false,
+              showKey: false
+            }
+          ]
+        }
+      ]
+    };
+
+    const WRITING_PROMPTS = [
+      {
+        title: 'Forumbeitrag: Homeoffice für alle?',
+        body: 'Schreiben Sie einen Beitrag für ein Online-Forum (ca. 180 Wörter): Äußern Sie Ihre Meinung zum Homeoffice, nennen Sie Vor- und Nachteile, und schlagen Sie eine Alternative oder einen Kompromiss vor.'
+      },
+      {
+        title: 'Beschwerdebrief: Sprachkurs entsprach nicht der Beschreibung',
+        body: 'Sie haben einen B2-Intensivkurs gebucht, aber die Gruppengröße war zu groß und es gab kaum Sprechübungen. Beschweren Sie sich höflich, aber bestimmt, und fordern Sie eine Lösung.'
+      },
+      {
+        title: 'C1 Erörterung: Sollte KI im Unterricht erlaubt sein?',
+        body: 'Erörtern Sie (ca. 230 Wörter), inwieweit KI-Tools das Lernen fördern oder eigenständiges Denken gefährden. Wägen Sie beide Perspektiven ab und ziehen Sie ein klares Fazit.'
+      }
+    ];
+
+    const SPEAKING_TOPICS = [
+      {
+        title: 'Digitalisierung an Schulen',
+        bullets: [
+          'Stellen Sie die Vor- und Nachteile digitaler Endgeräte im Unterricht dar.',
+          'Gehen Sie auf die Bedeutung von Medienkompetenz ein.',
+          'Äußern Sie Ihre persönliche Meinung und geben Sie ein Beispiel aus Ihrem Land.'
+        ],
+        sampleIntro: 'In meinem Vortrag möchte ich das Thema Digitalisierung an Schulen beleuchten. Einerseits bieten Tablets interaktive Lernmöglichkeiten, andererseits warnen Experten vor mangelnder Konzentration.'
+      },
+      {
+        title: 'Lebenslanges Lernen im Beruf',
+        bullets: [
+          'Beschreiben Sie, warum Weiterbildung heute unverzichtbar ist.',
+          'Nennen Sie eine konkrete Möglichkeit zur Weiterbildung neben dem Beruf.',
+          'Wägen Sie Kosten und Nutzen ab.'
+        ],
+        sampleIntro: 'Aufgrund des rasanten technologischen Wandels veralten Fachkenntnisse heute schneller denn je. Daher spielt lebenslanges Lernen eine entscheidende Rolle für den beruflichen Erfolg.'
+      }
+    ];
+
+    const REDEMITTEL = [
+      'Meines Erachtens …',
+      'Einerseits …, andererseits …',
+      'Darüber hinaus lässt sich feststellen, dass …',
+      'Im Gegensatz dazu bin ich der Auffassung, dass …',
+      'Nicht zu vernachlässigen ist die Tatsache, dass …',
+      'Zusammenfassend lässt sich festhalten, dass …',
+      'Eine sinnvolle Alternative wäre es, …'
+    ];
+
+    const LISTEN_EXERCISE = {
+      title: 'Podcast: Nachhaltiger Tourismus in den Alpen',
+      transcript: 'Immer mehr Regionen in den Alpen leiden unter dem Massentourismus. Deshalb setzen einige Gemeinden inzwischen auf sanften Tourismus. Sie fördern die Anreise mit der Bahn und begrenzen die Zahl der Parkplätze. Zwar fürchten manche Hoteliers zunächst sinkende Einnahmen, doch erste Studien zeigen, dass umweltbewusste Gäste sogar länger bleiben und bereit sind, mehr für regionale Produkte auszugeben.',
+      questions: [
+        {
+          q: 'Was ist ein Ziel des „sanften Tourismus“ laut dem Beitrag?',
+          options: ['Mehr Parkplätze im Zentrum bauen', 'Die Anreise mit der Bahn fördern', 'Die Preise für Bahntickets erhöhen'],
+          correct: 1
+        },
+        {
+          q: 'Was zeigen erste Studien über umweltbewusste Gäste?',
+          options: ['Sie bleiben länger und kaufen regionale Produkte', 'Sie meiden Hotels komplett', 'Sie reisen nur im Winter an'],
+          correct: 0
+        }
+      ]
+    };
+
+    const defaultState = () => ({
+      activeTab: 'tutor',
+      level: 'B2',
+      daysLeft: 30,
+      totalPages: 200,
+      completedPagesCount: 0,
+      dailyMinutes: 90,
+      currentPage: 1,
+      bookTitle: SAMPLE_BOOK.title,
+      usingUploadedPdf: false,
+      completedPageNums: [],
+      showInlineTrans: true,
+      blurTrans: false,
+      dailyMission: [
+        { id: 'm1', label: 'Read & solve today’s target workbook pages', done: false, tab: 'book' },
+        { id: 'm2', label: 'Mark at least 5 new German words or full lines', done: false, tab: 'book' },
+        { id: 'm3', label: 'Review flashcards in Vocab & Drill', done: false, tab: 'vocab' },
+        { id: 'm4', label: 'Write 1 timed B2/C1 response in Schreiben', done: false, tab: 'studio' },
+        { id: 'm5', label: 'Speak aloud for 3 minutes in Sprechen', done: false, tab: 'studio' }
+      ],
+      annotations: [
+        {
+          id: 'ann-1', page: 1, german: 'zur Verfügung stellen',
+          translation: 'to make available / provide', type: 'Redemittel',
+          color: 'emerald', note: 'High-frequency B2/C1 Nomen-Verb-Verbindung', mastery: 1
+        },
+        {
+          id: 'ann-2', page: 1, german: 'Herausforderungen',
+          translation: 'challenges', type: 'word',
+          color: 'amber', note: 'die Herausforderung, -en', mastery: 0
+        },
+        {
+          id: 'ann-3', page: 2, german: 'in Anspruch nehmen',
+          translation: 'to make use of / avail oneself of', type: 'Redemittel',
+          color: 'sky', note: 'Great C1 upgrade for "benutzen"', mastery: 0
+        }
+      ],
+      customExercises: {}, // keyed by page number
+      sampleExerciseState: {}, // keyed by ex.id
+      skills: { lesen: 38, hoeren: 25, schreiben: 30, sprechen: 20 },
+      writeDraft: '',
+      writePromptIdx: 0,
+      speakTopicIdx: 0,
+      fcIdx: 0,
+      dictIdx: 0
+    });
+
+    let state = loadState();
+    let pdfDoc = null;
+    let pdfTextCache = {};
+    let readerMode = 'text';
+    let selectedMarkColor = 'amber';
+    let writeTimerInterval = null;
+    let writeSecondsLeft = 25 * 60;
+    let recognition = null;
+    let isRecording = false;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) return { ...defaultState(), ...JSON.parse(raw) };
+      } catch (e) {}
+      return defaultState();
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    function speakGerman(text, rate = 1.0) {
+      if (!('speechSynthesis' in window)) {
+        showToast('Speech synthesis is not supported in this browser.');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'de-DE';
+      u.rate = rate;
+      const voices = window.speechSynthesis.getVoices();
+      const deVoice = voices.find(v => v.lang && v.lang.toLowerCase().startsWith('de'));
+      if (deVoice) u.voice = deVoice;
+      window.speechSynthesis.speak(u);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+
+    // ---------- Navigation ----------
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = 'nav-btn px-2.5 sm:px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition flex items-center gap-1.5 ' +
+          (active ? 'bg-teal-700 text-white shadow-sm' : 'text-stone-600 hover:bg-stone-100 hover:text-stone-900');
+      });
+      saveState();
+      if (tab === 'tutor') renderTutor();
+      if (tab === 'book') renderBook();
+      if (tab === 'vocab') renderVocab();
+      if (tab === 'studio') renderStudio();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+    // ---------- Tutor Dashboard ----------
+    function calcPlan() {
+      const done = Math.max(state.completedPagesCount, state.completedPageNums.length);
+      const remaining = Math.max(0, state.totalPages - done);
+      const bufferDays = Math.max(1, Math.round(state.daysLeft * 0.2));
+      const studyDays = Math.max(1, state.daysLeft - bufferDays);
+      const ppd = remaining === 0 ? 0 : Math.ceil(remaining / studyDays);
+      return { done, remaining, bufferDays, studyDays, ppd };
+    }
+
+    function renderTutor() {
+      const plan = calcPlan();
+      document.getElementById('hdr-level').textContent = state.level;
+      document.getElementById('hdr-days').textContent = `${state.daysLeft}d`;
+      document.getElementById('kpi-days').textContent = state.daysLeft;
+      document.getElementById('kpi-pages-done').textContent = plan.done;
+      document.getElementById('kpi-pages-total').textContent = state.totalPages;
+      document.getElementById('kpi-pages-bar').style.width = `${Math.min(100, Math.round((plan.done / Math.max(1, state.totalPages)) * 100))}%`;
+      document.getElementById('kpi-ppd').textContent = plan.ppd;
+      document.getElementById('kpi-buffer').textContent = `${plan.bufferDays} mock/review days reserved`;
+      document.getElementById('kpi-vocab').textContent = state.annotations.length;
+      const mastered = state.annotations.filter(a => a.mastery >= 2).length;
+      document.getElementById('kpi-mastered').textContent = `${mastered} mastered in flashcards`;
+      document.getElementById('nav-vocab-count').textContent = state.annotations.length;
+
+      document.getElementById('tutor-headline').textContent = `${state.daysLeft} days to your Goethe ${state.level} exam.`;
+      const paceEl = document.getElementById('kpi-pace-badge');
+      if (plan.ppd > 14) {
+        paceEl.textContent = 'Intense pace · Stay focused';
+        paceEl.className = 'mt-1 text-xs font-semibold text-rose-700';
+        document.getElementById('tutor-message').textContent = `Heads up: finishing ${plan.remaining} pages in ${plan.studyDays} study days requires ~${plan.ppd} pages/day. Focus on key exam exercises and mark high-value Redemittel rather than translating every filler word.`;
+      } else {
+        paceEl.textContent = 'On track · Sustainable pace';
+        paceEl.className = 'mt-1 text-xs font-semibold text-emerald-700';
+        document.getElementById('tutor-message').textContent = `At ~${plan.ppd} pages per day (${state.dailyMinutes} min/day), you will finish your ${state.totalPages}-page workbook with ${plan.bufferDays} full days left for Goethe ${state.level} mock exams, speaking drills, and revision.`;
+      }
+
+      // Daily Mission
+      const doneCount = state.dailyMission.filter(m => m.done).length;
+      document.getElementById('mission-score').textContent = `${doneCount} / ${state.dailyMission.length} done`;
+      document.getElementById('daily-mission-list').innerHTML = state.dailyMission.map(m => `
+        <label class="flex items-center justify-between gap-3 p-3 rounded-xl border cursor-pointer transition ${m.done ? 'bg-emerald-50/70 border-emerald-200' : 'bg-stone-50/70 border-stone-200 hover:bg-stone-100/70'}">
+          <div class="flex items-center gap-3">
+            <input type="checkbox" ${m.done ? 'checked' : ''} onchange="toggleMission('${m.id}')" class="w-4 h-4 accent-teal-700 rounded" />
+            <span class="text-sm font-medium ${m.done ? 'line-through text-stone-400' : 'text-stone-800'}">${escapeHtml(m.label)}</span>
+          </div>
+          <button type="button" onclick="event.preventDefault();switchTab('${m.tab}')" class="text-xs font-semibold text-teal-700 hover:underline shrink-0">Go →</button>
+        </label>
+      `).join('');
+
+      // 4-Skill Readiness
+      const skillMeta = [
+        { key: 'lesen', label: 'Lesen (Reading)', color: 'bg-teal-600' },
+        { key: 'hoeren', label: 'Hören (Listening)', color: 'bg-sky-600' },
+        { key: 'schreiben', label: 'Schreiben (Writing)', color: 'bg-amber-500' },
+        { key: 'sprechen', label: 'Sprechen (Speaking)', color: 'bg-rose-500' }
+      ];
+      document.getElementById('skill-readiness').innerHTML = skillMeta.map(s => {
+        const val = Math.min(100, state.skills[s.key] || 0);
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-semibold mb-1">
+              <span class="text-stone-700">${s.label}</span>
+              <span class="text-stone-900">${val}%</span>
+            </div>
+            <div class="h-2 bg-stone-100 rounded-full overflow-hidden">
+              <div class="h-full ${s.color} rounded-full transition-all duration-300" style="width:${val}%"></div>
+            </div>
+          </div>`;
+      }).join('');
+
+      // Roadmap strip
+      const daysToShow = Math.min(state.daysLeft, 30);
+      let cursor = plan.done + 1;
+      const pills = [];
+      for (let d = 1; d <= daysToShow; d++) {
+        const isMock = d > plan.studyDays;
+        const start = cursor;
+        const end = Math.min(state.totalPages, cursor + plan.ppd - 1);
+        if (!isMock) cursor = end + 1;
+        pills.push(`
+          <button onclick="switchTab('book')" class="shrink-0 w-24 p-2.5 rounded-xl border text-left transition ${isMock ? 'bg-amber-50 border-amber-200 hover:bg-amber-100' : 'bg-stone-50 border-stone-200 hover:border-teal-400'}">
+            <div class="text-[11px] font-bold ${isMock ? 'text-amber-800' : 'text-teal-800'}">Day ${d}</div>
+            <div class="text-xs font-semibold text-stone-800 mt-1">${isMock ? 'Mock Exam' : `p. ${start}–${Math.max(start, end)}`}</div>
+            <div class="text-[10px] text-stone-500 mt-0.5">${isMock ? 'Full Review' : `${plan.ppd} pages`}</div>
+          </button>`);
+      }
+      document.getElementById('roadmap-strip').innerHTML = pills.join('');
+    }
+
+    function toggleMission(id) {
+      const m = state.dailyMission.find(x => x.id === id);
+      if (m) m.done = !m.done;
+      saveState();
+      renderTutor();
+    }
+
+    // ---------- Exam Setup Modal ----------
+    function openSetupModal() {
+      document.getElementById('setup-level').value = state.level;
+      document.getElementById('setup-days').value = state.daysLeft;
+      document.getElementById('setup-pages').value = state.totalPages;
+      document.getElementById('setup-done-pages').value = Math.max(state.completedPagesCount, state.completedPageNums.length);
+      document.getElementById('setup-minutes').value = state.dailyMinutes;
+      document.getElementById('setup-modal').classList.remove('hidden');
+    }
+    document.getElementById('open-setup-btn').addEventListener('click', openSetupModal);
+    document.getElementById('close-setup-modal').addEventListener('click', () => document.getElementById('setup-modal').classList.add('hidden'));
+    document.getElementById('save-setup-btn').addEventListener('click', () => {
+      state.level = document.getElementById('setup-level').value;
+      state.daysLeft = Math.max(3, parseInt(document.getElementById('setup-days').value, 10) || 30);
+      state.totalPages = Math.max(1, parseInt(document.getElementById('setup-pages').value, 10) || 200);
+      state.completedPagesCount = Math.max(0, parseInt(document.getElementById('setup-done-pages').value, 10) || 0);
+      state.dailyMinutes = Math.max(15, parseInt(document.getElementById('setup-minutes').value, 10) || 90);
+      saveState();
+      document.getElementById('setup-modal').classList.add('hidden');
+      renderTutor();
+      showToast(`Study plan updated: Goethe ${state.level} in ${state.daysLeft} days!`);
+    });
+    document.getElementById('reset-demo-btn').addEventListener('click', () => {
+      state = defaultState();
+      pdfDoc = null;
+      pdfTextCache = {};
+      saveState();
+      document.getElementById('setup-modal').classList.add('hidden');
+      switchTab('tutor');
+      showToast('App reset to sample Goethe B2 workbook.');
+    });
+
+    // ---------- Book Lab (PDF Upload + Interactive Annotations) ----------
+    document.getElementById('pdf-upload-input').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      if (!window.pdfjsLib) {
+        showToast('PDF engine still loading — please check internet connection and retry.');
+        return;
+      }
+      try {
+        showToast(`Loading "${file.name}"...`);
+        const buf = await file.arrayBuffer();
+        pdfDoc = await pdfjsLib.getDocument({ data: buf }).promise;
+        pdfTextCache = {};
+        state.usingUploadedPdf = true;
+        state.bookTitle = file.name.replace(/\.pdf$/i, '');
+        state.totalPages = pdfDoc.numPages;
+        state.currentPage = 1;
+        saveState();
+        renderBook();
+        renderTutor();
+        showToast(`Loaded ${pdfDoc.numPages} pages! Tutor roadmap updated automatically.`);
+      } catch (err) {
+        showToast('Could not read that PDF. Please try a text-based PDF file.');
+      }
+    });
+
+    document.getElementById('load-sample-btn').addEventListener('click', () => {
+      pdfDoc = null;
+      state.usingUploadedPdf = false;
+      state.bookTitle = SAMPLE_BOOK.title;
+      state.totalPages = SAMPLE_BOOK.totalPlannedPages;
+      state.currentPage = 1;
+      readerMode = 'text';
+      saveState();
+      renderBook();
+      renderTutor();
+      showToast('Loaded sample Aspekte Neu B2 workbook.');
+    });
+
+    document.getElementById('mode-text-btn').addEventListener('click', () => { readerMode = 'text'; renderBook(); });
+    document.getElementById('mode-pdf-btn').addEventListener('click', () => { readerMode = 'pdf'; renderBook(); });
+
+    document.getElementById('toggle-inline-trans').addEventListener('click', () => {
+      state.blurTrans = !state.blurTrans;
+      saveState();
+      renderBook();
+    });
+
+    document.getElementById('prev-page-btn').addEventListener('click', () => {
+      if (state.currentPage > 1) { state.currentPage--; saveState(); renderBook(); }
+    });
+    document.getElementById('next-page-btn').addEventListener('click', () => {
+      const maxP = pdfDoc ? pdfDoc.numPages : SAMPLE_BOOK.pages.length;
+      if (state.currentPage < maxP) { state.currentPage++; saveState(); renderBook(); }
+    });
+    document.getElementById('jump-page-input').addEventListener('change', (e) => {
+      const maxP = pdfDoc ? pdfDoc.numPages : SAMPLE_BOOK.pages.length;
+      const val = Math.min(maxP, Math.max(1, parseInt(e.target.value, 10) || 1));
+      state.currentPage = val;
+      saveState();
+      renderBook();
+    });
+
+    document.getElementById('mark-page-done-btn').addEventListener('click', () => {
+      if (!state.completedPageNums.includes(state.currentPage)) {
+        state.completedPageNums.push(state.currentPage);
+        state.skills.lesen = Math.min(100, state.skills.lesen + 5);
+        showToast(`Page ${state.currentPage} marked complete! +5% Lesen readiness.`);
+      } else {
+        state.completedPageNums = state.completedPageNums.filter(p => p !== state.currentPage);
+      }
+      saveState();
+      renderBook();
+      renderTutor();
+    });
+
+    document.getElementById('speak-page-btn').addEventListener('click', () => {
+      const text = document.getElementById('book-text-container').innerText;
+      speakGerman(text.slice(0, 700), 0.95);
+      showToast('Reading German page aloud...');
+    });
+
+    async function getPageParagraphs(pageNum) {
+      if (pdfDoc) {
+        if (pdfTextCache[pageNum]) return pdfTextCache[pageNum];
+        const page = await pdfDoc.getPage(pageNum);
+        const tc = await page.getTextContent();
+        const raw = tc.items.map(it => it.str).join(' ').replace(/\s+/g, ' ').trim();
+        const chunks = raw ? (raw.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [raw]).reduce((acc, s) => {
+          const last = acc[acc.length - 1];
+          if (last && (last.length + s.length) < 340) acc[acc.length - 1] = last + ' ' + s.trim();
+          else acc.push(s.trim());
+          return acc;
+        }, []) : ['This PDF page appears to be scanned/image-only. Switch to "Original PDF" view to read it, and add word/line notes on the right panel!'];
+        pdfTextCache[pageNum] = chunks;
+        return chunks;
+      }
+      const sp = SAMPLE_BOOK.pages[pageNum - 1] || SAMPLE_BOOK.pages[0];
+      return sp.paragraphs;
+    }
+
+    async function renderPdfCanvas(pageNum) {
+      const canvas = document.getElementById('pdf-canvas');
+      const hint = document.getElementById('pdf-canvas-hint');
+      if (!pdfDoc) {
+        canvas.classList.add('hidden');
+        hint.classList.remove('hidden');
+        return;
+      }
+      canvas.classList.remove('hidden');
+      hint.classList.add('hidden');
+      const page = await pdfDoc.getPage(pageNum);
+      const viewport = page.getViewport({ scale: 1.35 });
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+    }
+
+    function tokenizeParagraph(text, pageAnns) {
+      // Split into words preserving punctuation, highlight saved single words/phrases
+      let html = escapeHtml(text);
+      const sorted = [...pageAnns].sort((a, b) => b.german.length - a.german.length);
+      const placeholders = [];
+      sorted.forEach((ann) => {
+        const safeG = escapeHtml(ann.german);
+        if (!safeG) return;
+        const regex = new RegExp(safeG.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+        if (regex.test(html)) {
+          html = html.replace(regex, (match) => {
+            const id = `__HL_${placeholders.length}__`;
+            const transCls = state.blurTrans ? 'blur-trans' : '';
+            placeholders.push(`<mark class="hl-${ann.color} px-1 rounded cursor-pointer" title="${escapeHtml(ann.translation)}" onclick="event.stopPropagation();openMarkModal('${escapeHtml(ann.german).replace(/'/g, "\\'")}', '${escapeHtml(ann.translation).replace(/'/g, "\\'")}', '${ann.id}')">${match}<sup class="ml-0.5 text-[10px] font-sans font-semibold text-stone-700 ${transCls}">[${escapeHtml(ann.translation.slice(0, 22))}]</sup></mark>`);
+            return id;
+          });
+        }
+      });
+
+      // Make remaining plain text words clickable
+      html = html.replace(/(^|>|\s)([A-Za-zÄÖÜäöüß-]{2,})(?=$|<|[\s.,!?;:„“"'()])/g, (m, pre, word) => {
+        if (word.startsWith('__HL_')) return m;
+        return `${pre}<span class="word-token" onclick="openMarkModal('${word.replace(/'/g, "\\'")}', '')">${word}</span>`;
+      });
+
+      placeholders.forEach((rep, i) => {
+        html = html.replace(`__HL_${i}__`, rep);
+      });
+      return html;
+    }
+
+    async function renderBook() {
+      const maxP = pdfDoc ? pdfDoc.numPages : SAMPLE_BOOK.pages.length;
+      if (state.currentPage > maxP) state.currentPage = 1;
+      document.getElementById('book-title-badge').textContent = state.bookTitle;
+      document.getElementById('reader-total-pages').textContent = maxP;
+      document.getElementById('jump-page-input').value = state.currentPage;
+      document.getElementById('sidebar-page-num').textContent = state.currentPage;
+      document.getElementById('prev-page-btn').disabled = state.currentPage <= 1;
+      document.getElementById('next-page-btn').disabled = state.currentPage >= maxP;
+
+      const tBtn = document.getElementById('mode-text-btn');
+      const pBtn = document.getElementById('mode-pdf-btn');
+      if (readerMode === 'text') {
+        tBtn.className = 'px-2.5 py-1.5 rounded-lg bg-white text-stone-900 shadow-sm';
+        pBtn.className = 'px-2.5 py-1.5 rounded-lg text-stone-500 hover:text-stone-900';
+        document.getElementById('reader-text-view').classList.remove('hidden');
+        document.getElementById('reader-pdf-view').classList.add('hidden');
+      } else {
+        pBtn.className = 'px-2.5 py-1.5 rounded-lg bg-white text-stone-900 shadow-sm';
+        tBtn.className = 'px-2.5 py-1.5 rounded-lg text-stone-500 hover:text-stone-900';
+        document.getElementById('reader-text-view').classList.add('hidden');
+        document.getElementById('reader-pdf-view').classList.remove('hidden');
+        renderPdfCanvas(state.currentPage);
+      }
+
+      document.getElementById('toggle-inline-trans').innerHTML =
+        `<i data-lucide="${state.blurTrans ? 'eye-off' : 'eye'}" class="w-3.5 h-3.5"></i><span>Translations: ${state.blurTrans ? 'Blur' : 'On'}</span>`;
+
+      const pageDone = state.completedPageNums.includes(state.currentPage);
+      const doneBtn = document.getElementById('mark-page-done-btn');
+      doneBtn.className = pageDone
+        ? 'px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1'
+        : 'px-2.5 py-1.5 rounded-lg bg-stone-100 text-stone-700 text-xs font-semibold hover:bg-emerald-50 hover:text-emerald-800 flex items-center gap-1';
+      doneBtn.innerHTML = `<i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i><span>${pageDone ? 'Page Completed' : 'Mark Page Done'}</span>`;
+
+      const pageAnns = state.annotations.filter(a => a.page === state.currentPage);
+      const sp = !pdfDoc ? SAMPLE_BOOK.pages[state.currentPage - 1] : null;
+      document.getElementById('page-chapter-title').textContent = sp ? sp.chapter : `${state.bookTitle} · Page ${state.currentPage}`;
+      document.getElementById('page-pdf-status').textContent = pdfDoc ? 'Uploaded PDF · Interactive Text' : 'Sample B2 Interactive Book';
+
+      const paras = await getPageParagraphs(state.currentPage);
+      document.getElementById('book-text-container').innerHTML = paras.map(p => `<p>${tokenizeParagraph(p, pageAnns)}</p>`).join('');
+
+      // Sidebar Annotations
+      document.getElementById('page-ann-count').textContent = `${pageAnns.length} item${pageAnns.length === 1 ? '' : 's'}`;
+      document.getElementById('page-annotations-list').innerHTML = pageAnns.length
+        ? pageAnns.map(a => `
+            <div class="p-2.5 rounded-xl border border-stone-200 bg-stone-50/60 flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-${a.color}-500 shrink-0"></span>
+                  <span class="font-semibold text-xs text-stone-900 truncate">${escapeHtml(a.german)}</span>
+                </div>
+                <div class="text-xs text-stone-600 mt-0.5 ${state.blurTrans ? 'blur-trans' : ''}">${escapeHtml(a.translation)}</div>
+                ${a.note ? `<div class="text-[11px] text-stone-400 italic mt-0.5">${escapeHtml(a.note)}</div>` : ''}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="speakGerman('${escapeHtml(a.german).replace(/'/g, "\\'")}')" class="p-1 rounded hover:bg-sky-100 text-sky-700" title="Listen"><i data-lucide="volume-2" class="w-3.5 h-3.5"></i></button>
+                <button onclick="deleteAnnotation('${a.id}')" class="p-1 rounded hover:bg-rose-100 text-rose-600" title="Remove"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>`).join('')
+        : `<p class="text-xs text-stone-400 text-center py-3">Click any word or select a whole line on the page to mark it with a translation.</p>`;
+
+      renderExercises();
+      document.getElementById('nav-vocab-count').textContent = state.annotations.length;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderExercises() {
+      const sampleEx = (!pdfDoc && SAMPLE_BOOK.pages[state.currentPage - 1])
+        ? SAMPLE_BOOK.pages[state.currentPage - 1].exercises : [];
+      const customEx = state.customExercises[state.currentPage] || [];
+      const all = [...sampleEx, ...customEx];
+      const box = document.getElementById('exercises-list');
+      if (!all.length) {
+        box.innerHTML = `<p class="text-xs text-stone-400 text-center py-3">No exercises logged for Page ${state.currentPage} yet. Click "+ New Task" to add an exercise & answer key from your PDF.</p>`;
+        return;
+      }
+      box.innerHTML = all.map(ex => {
+        const st = state.sampleExerciseState[ex.id] || { userAnswer: ex.userAnswer || '', solved: ex.solved || false, showKey: ex.showKey || false };
+        return `
+          <div class="p-3 rounded-xl border ${st.solved ? 'border-emerald-200 bg-emerald-50/40' : 'border-stone-200 bg-stone-50/40'} space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="font-bold text-xs text-stone-900">${escapeHtml(ex.title)}</div>
+              <button onclick="toggleExSolved('${ex.id}')" class="text-[11px] font-semibold px-2 py-0.5 rounded-full ${st.solved ? 'bg-emerald-600 text-white' : 'bg-stone-200 text-stone-700'}">
+                ${st.solved ? 'Solved ✓' : 'Mark Solved'}
+              </button>
+            </div>
+            <p class="text-xs text-stone-700">${escapeHtml(ex.prompt)}</p>
+            <textarea rows="2" oninput="updateExAnswer('${ex.id}', this.value)" placeholder="Write your German answer here..." class="w-full px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs">${escapeHtml(st.userAnswer)}</textarea>
+            <div class="flex items-center justify-between">
+              <button onclick="toggleExKey('${ex.id}')" class="text-xs font-semibold text-teal-700 hover:underline">
+                ${st.showKey ? 'Hide Answer Key' : 'Reveal Answer Key'}
+              </button>
+            </div>
+            ${st.showKey ? `<div class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900"><strong>Key:</strong> ${escapeHtml(ex.answerKey || 'No key entered')}</div>` : ''}
+          </div>`;
+      }).join('');
+    }
+
+    function updateExAnswer(id, val) {
+      if (!state.sampleExerciseState[id]) state.sampleExerciseState[id] = { userAnswer: '', solved: false, showKey: false };
+      state.sampleExerciseState[id].userAnswer = val;
+      saveState();
+    }
+    function toggleExKey(id) {
+      if (!state.sampleExerciseState[id]) state.sampleExerciseState[id] = { userAnswer: '', solved: false, showKey: false };
+      state.sampleExerciseState[id].showKey = !state.sampleExerciseState[id].showKey;
+      saveState();
+      renderExercises();
+    }
+    function toggleExSolved(id) {
+      if (!state.sampleExerciseState[id]) state.sampleExerciseState[id] = { userAnswer: '', solved: false, showKey: false };
+      state.sampleExerciseState[id].solved = !state.sampleExerciseState[id].solved;
+      saveState();
+      renderExercises();
+    }
+
+    document.getElementById('toggle-add-ex-btn').addEventListener('click', () => {
+      document.getElementById('add-exercise-form').classList.toggle('hidden');
+    });
+    document.getElementById('cancel-ex-btn').addEventListener('click', () => {
+      document.getElementById('add-exercise-form').classList.add('hidden');
+    });
+    document.getElementById('save-ex-btn').addEventListener('click', () => {
+      const title = document.getElementById('new-ex-title').value.trim() || `Exercise p.${state.currentPage}`;
+      const prompt = document.getElementById('new-ex-prompt').value.trim();
+      const key = document.getElementById('new-ex-key').value.trim();
+      if (!prompt) { showToast('Enter an exercise prompt first.'); return; }
+      if (!state.customExercises[state.currentPage]) state.customExercises[state.currentPage] = [];
+      state.customExercises[state.currentPage].push({ id: 'cex-' + Date.now(), title, prompt, answerKey: key });
+      document.getElementById('new-ex-title').value = '';
+      document.getElementById('new-ex-prompt').value = '';
+      document.getElementById('new-ex-key').value = '';
+      document.getElementById('add-exercise-form').classList.add('hidden');
+      saveState();
+      renderExercises();
+      showToast('Exercise & answer key saved to this page!');
+    });
+
+    // ---------- Mark Word / Line Modal ----------
+    let editingAnnId = null;
+    function openMarkModal(german = '', translation = '', existingId = null) {
+      editingAnnId = existingId;
+      document.getElementById('mk-german').value = german;
+      document.getElementById('mk-translation').value = translation;
+      document.getElementById('mk-type').value = german.split(/\s+/).length > 3 ? 'line' : 'word';
+      document.getElementById('mk-note').value = '';
+      if (existingId) {
+        const found = state.annotations.find(a => a.id === existingId);
+        if (found) {
+          document.getElementById('mk-type').value = found.type;
+          document.getElementById('mk-note').value = found.note || '';
+          selectedMarkColor = found.color;
+        }
+      }
+      document.querySelectorAll('.mk-color').forEach(btn => {
+        btn.classList.toggle('border-stone-900', btn.dataset.color === selectedMarkColor);
+        btn.classList.toggle('border-transparent', btn.dataset.color !== selectedMarkColor);
+      });
+      document.getElementById('mark-modal').classList.remove('hidden');
+      setTimeout(() => document.getElementById('mk-translation').focus(), 40);
+    }
+
+    document.getElementById('mark-selection-btn').addEventListener('click', () => {
+      const sel = window.getSelection().toString().trim();
+      openMarkModal(sel, '');
+    });
+    document.getElementById('add-manual-note-btn').addEventListener('click', () => openMarkModal('', ''));
+    document.getElementById('close-mark-modal').addEventListener('click', () => document.getElementById('mark-modal').classList.add('hidden'));
+    document.getElementById('cancel-mark-btn').addEventListener('click', () => document.getElementById('mark-modal').classList.add('hidden'));
+    document.getElementById('mk-speak-btn').addEventListener('click', () => speakGerman(document.getElementById('mk-german').value));
+
+    document.querySelectorAll('.mk-color').forEach(btn => {
+      btn.addEventListener('click', () => {
+        selectedMarkColor = btn.dataset.color;
+        document.querySelectorAll('.mk-color').forEach(b => {
+          b.classList.toggle('border-stone-900', b.dataset.color === selectedMarkColor);
+          b.classList.toggle('border-transparent', b.dataset.color !== selectedMarkColor);
+        });
+      });
+    });
+
+    document.getElementById('save-mark-btn').addEventListener('click', () => {
+      const german = document.getElementById('mk-german').value.trim();
+      const translation = document.getElementById('mk-translation').value.trim();
+      const type = document.getElementById('mk-type').value;
+      const note = document.getElementById('mk-note').value.trim();
+      if (!german || !translation) {
+        showToast('Please enter both the German text and its translation.');
+        return;
+      }
+      if (editingAnnId) {
+        const idx = state.annotations.findIndex(a => a.id === editingAnnId);
+        if (idx >= 0) {
+          state.annotations[idx] = { ...state.annotations[idx], german, translation, type, note, color: selectedMarkColor };
+        }
+      } else {
+        state.annotations.unshift({
+          id: 'ann-' + Date.now(), page: state.currentPage, german, translation, type, note, color: selectedMarkColor, mastery: 0
+        });
+      }
+      document.getElementById('mark-modal').classList.add('hidden');
+      saveState();
+      renderBook();
+      renderTutor();
+      showToast('Saved & highlighted! Added to your Vocab Vault.');
+    });
+
+    function deleteAnnotation(id) {
+      state.annotations = state.annotations.filter(a => a.id !== id);
+      saveState();
+      renderBook();
+      renderVocab();
+      renderTutor();
+    }
+
+    // ---------- Vocab & Drill Vault ----------
+    let vocabMode = 'list';
+    document.querySelectorAll('.vmode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        vocabMode = btn.dataset.vmode;
+        document.querySelectorAll('.vmode-btn').forEach(b => {
+          b.className = b.dataset.vmode === vocabMode
+            ? 'vmode-btn px-3 py-1.5 rounded-lg bg-teal-700 text-white'
+            : 'vmode-btn px-3 py-1.5 rounded-lg text-stone-600 hover:text-stone-900';
+        });
+        document.getElementById('vocab-mode-list').classList.toggle('hidden', vocabMode !== 'list');
+        document.getElementById('vocab-mode-flashcards').classList.toggle('hidden', vocabMode !== 'flashcards');
+        document.getElementById('vocab-mode-dictation').classList.toggle('hidden', vocabMode !== 'dictation');
+        renderVocab();
+      });
+    });
+
+    document.getElementById('vocab-search').addEventListener('input', renderVocab);
+    document.getElementById('vocab-filter').addEventListener('change', renderVocab);
+
+    function renderVocab() {
+      const q = document.getElementById('vocab-search').value.toLowerCase();
+      const f = document.getElementById('vocab-filter').value;
+      const items = state.annotations.filter(a => {
+        const matchF = f === 'all' || a.type === f;
+        const matchQ = !q || a.german.toLowerCase().includes(q) || a.translation.toLowerCase().includes(q) || (a.note || '').toLowerCase().includes(q);
+        return matchF && matchQ;
+      });
+      document.getElementById('vocab-grid').innerHTML = items.length
+        ? items.map(a => `
+            <div class="bg-white rounded-2xl border border-stone-200 shadow-sm p-4 flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-${a.color}-100 text-${a.color}-800">${a.type}</span>
+                  <span class="text-[11px] font-medium text-stone-400">p. ${a.page}</span>
+                </div>
+                <div class="font-bold text-stone-900 text-base leading-snug">${escapeHtml(a.german)}</div>
+                <div class="text-sm text-teal-800 font-medium mt-1">${escapeHtml(a.translation)}</div>
+                ${a.note ? `<div class="text-xs text-stone-500 italic mt-1">${escapeHtml(a.note)}</div>` : ''}
+              </div>
+              <div class="flex items-center justify-between pt-2 border-t border-stone-100">
+                <button onclick="speakGerman('${escapeHtml(a.german).replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline">
+                  <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> Hear DE
+                </button>
+                <span class="text-[11px] font-semibold ${a.mastery >= 2 ? 'text-emerald-700' : 'text-stone-400'}">${a.mastery >= 2 ? 'Mastered ✓' : 'Learning'}</span>
+              </div>
+            </div>`).join('')
+        : `<p class="text-sm text-stone-400 col-span-full py-8 text-center">No matching saved words yet. Mark words or whole lines inside Book Lab!</p>`;
+
+      // Flashcards
+      if (state.annotations.length) {
+        state.fcIdx = state.fcIdx % state.annotations.length;
+        const c = state.annotations[state.fcIdx];
+        document.getElementById('fc-index').textContent = state.fcIdx + 1;
+        document.getElementById('fc-total').textContent = state.annotations.length;
+        document.getElementById('fc-type').textContent = c.type;
+        document.getElementById('fc-front').textContent = c.german;
+        document.getElementById('fc-back').textContent = c.translation;
+        document.getElementById('fc-note').textContent = c.note || `From page ${c.page}`;
+        document.getElementById('flashcard-inner').classList.remove('flipped');
+      }
+      document.getElementById('dict-progress').textContent = state.annotations.length
+        ? `Item ${(state.dictIdx % state.annotations.length) + 1} of ${state.annotations.length}` : 'No items';
+      if (window.lucide) lucide.createIcons();
+    }
+
+    document.getElementById('flashcard-wrap').addEventListener('click', (e) => {
+      if (e.target.closest('#fc-speak-btn')) return;
+      document.getElementById('flashcard-inner').classList.toggle('flipped');
+    });
+    document.getElementById('fc-speak-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      const c = state.annotations[state.fcIdx % state.annotations.length];
+      if (c) speakGerman(c.german);
+    });
+    function rateFlashcard(rating) {
+      if (!state.annotations.length) return;
+      const c = state.annotations[state.fcIdx % state.annotations.length];
+      if (rating === 'easy') c.mastery = 2;
+      else if (rating === 'good') c.mastery = Math.max(1, c.mastery);
+      else c.mastery = 0;
+      state.fcIdx = (state.fcIdx + 1) % state.annotations.length;
+      saveState();
+      renderVocab();
+      renderTutor();
+    }
+
+    // Dictation drill
+    document.getElementById('dict-play-normal').addEventListener('click', () => {
+      const c = state.annotations[state.dictIdx % state.annotations.length];
+      if (c) speakGerman(c.german, 1.0);
+    });
+    document.getElementById('dict-play-slow').addEventListener('click', () => {
+      const c = state.annotations[state.dictIdx % state.annotations.length];
+      if (c) speakGerman(c.german, 0.75);
+    });
+    document.getElementById('dict-check-btn').addEventListener('click', () => {
+      const c = state.annotations[state.dictIdx % state.annotations.length];
+      if (!c) return;
+      const guess = document.getElementById('dict-input').value.trim().toLowerCase();
+      const target = c.german.trim().toLowerCase();
+      const fb = document.getElementById('dict-feedback');
+      fb.classList.remove('hidden');
+      if (guess === target) {
+        fb.className = 'p-3 rounded-xl text-sm bg-emerald-50 border border-emerald-200 text-emerald-900 font-medium';
+        fb.textContent = `Exact match! "${c.german}" = ${c.translation}`;
+        state.skills.hoeren = Math.min(100, state.skills.hoeren + 3);
+        saveState();
+      } else {
+        fb.className = 'p-3 rounded-xl text-sm bg-amber-50 border border-amber-200 text-amber-900';
+        fb.textContent = `Almost! Expected: "${c.german}" (${c.translation})`;
+      }
+    });
+    document.getElementById('dict-next-btn').addEventListener('click', () => {
+      state.dictIdx = (state.dictIdx + 1) % Math.max(1, state.annotations.length);
+      document.getElementById('dict-input').value = '';
+      document.getElementById('dict-feedback').classList.add('hidden');
+      renderVocab();
+    });
+
+    document.getElementById('export-csv-btn').addEventListener('click', () => {
+      const rows = [['German', 'Translation', 'Type', 'Page', 'Note']];
+      state.annotations.forEach(a => rows.push([a.german, a.translation, a.type, a.page, a.note || '']));
+      const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'deutschmeister_vocab.csv'; a.click();
+      URL.revokeObjectURL(url);
+      showToast('Exported CSV — ready for Anki or spreadsheets!');
+    });
+
+    // ---------- 4-Skills Studio ----------
+    let studioMode = 'schreiben';
+    document.querySelectorAll('.smode-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        studioMode = btn.dataset.smode;
+        document.querySelectorAll('.smode-btn').forEach(b => {
+          b.className = b.dataset.smode === studioMode
+            ? 'smode-btn px-3 py-1.5 rounded-lg bg-teal-700 text-white whitespace-nowrap'
+            : 'smode-btn px-3 py-1.5 rounded-lg text-stone-600 whitespace-nowrap';
+        });
+        ['schreiben', 'sprechen', 'hoeren', 'lesen'].forEach(k => {
+          document.getElementById('studio-' + k).classList.toggle('hidden', k !== studioMode);
+        });
+        renderStudio();
+      });
+    });
+
+    function renderStudio() {
+      // Schreiben
+      const wp = WRITING_PROMPTS[state.writePromptIdx % WRITING_PROMPTS.length];
+      document.getElementById('write-prompt-title').textContent = wp.title;
+      document.getElementById('write-prompt-body').textContent = wp.body;
+      const ta = document.getElementById('write-textarea');
+      if (ta.value !== state.writeDraft) ta.value = state.writeDraft;
+      updateWordCount();
+      document.getElementById('redemittel-buttons').innerHTML = REDEMITTEL.map(r => `
+        <button onclick="insertRedemittel('${r.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-teal-50 hover:text-teal-800 border border-stone-200 text-xs font-medium transition">${escapeHtml(r)}</button>
+      `).join('');
+      document.getElementById('write-checklist').innerHTML = [
+        'All prompt points answered completely',
+        'Formal register / tone matches task',
+        'At least 3 B2/C1 connectors used',
+        'Verb-at-end word order checked in subordinate clauses'
+      ].map(item => `<label class="flex items-start gap-2 cursor-pointer"><input type="checkbox" class="mt-0.5 accent-teal-700" /><span>${item}</span></label>`).join('');
+
+      // Sprechen
+      const st = SPEAKING_TOPICS[state.speakTopicIdx % SPEAKING_TOPICS.length];
+      document.getElementById('speak-topic-title').textContent = st.title;
+      document.getElementById('speak-bullets').innerHTML = st.bullets.map(b => `<li>${escapeHtml(b)}</li>`).join('');
+
+      // Hören
+      document.getElementById('listen-title').textContent = LISTEN_EXERCISE.title;
+      document.getElementById('listen-transcript').textContent = LISTEN_EXERCISE.transcript;
+      document.getElementById('listen-questions').innerHTML = LISTEN_EXERCISE.questions.map((q, qi) => `
+        <div class="p-3.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+          <div class="font-semibold text-sm text-stone-900">${qi + 1}. ${escapeHtml(q.q)}</div>
+          <div class="space-y-1.5">
+            ${q.options.map((opt, oi) => `
+              <label class="flex items-center gap-2 text-sm text-stone-700 cursor-pointer">
+                <input type="radio" name="lq-${qi}" value="${oi}" class="accent-teal-700" />
+                <span>${escapeHtml(opt)}</span>
+              </label>`).join('')}
+          </div>
+          <div id="lq-fb-${qi}" class="text-xs font-semibold hidden"></div>
+        </div>
+      `).join('');
+    }
+
+    function updateWordCount() {
+      const txt = document.getElementById('write-textarea').value.trim();
+      const count = txt ? txt.split(/\s+/).length : 0;
+      document.getElementById('write-word-count').textContent = count;
+    }
+    document.getElementById('write-textarea').addEventListener('input', (e) => {
+      state.writeDraft = e.target.value;
+      updateWordCount();
+      saveState();
+    });
+    function insertRedemittel(phrase) {
+      const ta = document.getElementById('write-textarea');
+      ta.value = (ta.value ? ta.value.trimEnd() + ' ' : '') + phrase.replace('…', '');
+      state.writeDraft = ta.value;
+      ta.focus();
+      updateWordCount();
+      saveState();
+    }
+    document.getElementById('write-next-prompt').addEventListener('click', () => {
+      state.writePromptIdx = (state.writePromptIdx + 1) % WRITING_PROMPTS.length;
+      saveState(); renderStudio();
+    });
+    document.getElementById('save-writing-btn').addEventListener('click', () => {
+      state.skills.schreiben = Math.min(100, state.skills.schreiben + 8);
+      saveState(); renderTutor();
+      showToast('Draft saved! +8% Schreiben exam readiness.');
+    });
+    document.getElementById('write-timer-btn').addEventListener('click', (e) => {
+      if (writeTimerInterval) {
+        clearInterval(writeTimerInterval); writeTimerInterval = null;
+        e.target.textContent = 'Start'; return;
+      }
+      e.target.textContent = 'Pause';
+      writeTimerInterval = setInterval(() => {
+        if (writeSecondsLeft <= 0) { clearInterval(writeTimerInterval); writeTimerInterval = null; showToast('Time is up! Check your draft.'); return; }
+        writeSecondsLeft--;
+        const m = String(Math.floor(writeSecondsLeft / 60)).padStart(2, '0');
+        const s = String(writeSecondsLeft % 60).padStart(2, '0');
+        document.getElementById('write-timer').textContent = `${m}:${s}`;
+      }, 1000);
+    });
+
+    // Sprechen
+    document.getElementById('speak-next-topic').addEventListener('click', () => {
+      state.speakTopicIdx = (state.speakTopicIdx + 1) % SPEAKING_TOPICS.length;
+      saveState(); renderStudio();
+    });
+    document.getElementById('speak-read-sample-btn').addEventListener('click', () => {
+      const st = SPEAKING_TOPICS[state.speakTopicIdx % SPEAKING_TOPICS.length];
+      speakGerman(st.sampleIntro, 0.95);
+    });
+    document.getElementById('speak-record-btn').addEventListener('click', () => {
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const btn = document.getElementById('speak-record-btn');
+      const status = document.getElementById('speak-status');
+      if (!SpeechRec) {
+        status.textContent = 'Microphone speech recognition is unavailable in this browser preview. Type your talking points above or open the file in Chrome for live German transcription.';
+        return;
+      }
+      if (isRecording && recognition) {
+        recognition.stop(); isRecording = false;
+        btn.innerHTML = `<i data-lucide="mic" class="w-4 h-4"></i><span>Start Speaking (de-DE)</span>`;
+        if (window.lucide) lucide.createIcons();
+        status.textContent = 'Recording stopped. +6% Sprechen readiness earned!';
+        state.skills.sprechen = Math.min(100, state.skills.sprechen + 6);
+        saveState();
+        return;
+      }
+      try {
+        recognition = new SpeechRec();
+        recognition.lang = 'de-DE';
+        recognition.continuous = true;
+        recognition.interimResults = true;
+        recognition.onresult = (ev) => {
+          let txt = '';
+          for (let i = 0; i < ev.results.length; i++) txt += ev.results[i][0].transcript + ' ';
+          document.getElementById('speak-transcript').value = txt.trim();
+        };
+        recognition.onerror = () => { status.textContent = 'Mic permission blocked or unavailable — type your speaking draft instead.'; isRecording = false; };
+        recognition.start();
+        isRecording = true;
+        btn.innerHTML = `<i data-lucide="square" class="w-4 h-4"></i><span>Stop Recording</span>`;
+        if (window.lucide) lucide.createIcons();
+        status.textContent = 'Listening in German (de-DE)... Speak clearly!';
+      } catch (err) {
+        status.textContent = 'Could not start microphone in this browser view.';
+      }
+    });
+
+    // Hören
+    document.getElementById('listen-play-btn').addEventListener('click', () => speakGerman(LISTEN_EXERCISE.transcript, 0.92));
+    document.getElementById('listen-stop-btn').addEventListener('click', () => { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); });
+    document.getElementById('listen-toggle-transcript').addEventListener('click', (e) => {
+      const el = document.getElementById('listen-transcript');
+      el.classList.toggle('hidden');
+      e.target.textContent = el.classList.contains('hidden') ? 'Show German Transcript' : 'Hide German Transcript';
+    });
+    document.getElementById('listen-check-btn').addEventListener('click', () => {
+      let score = 0;
+      LISTEN_EXERCISE.questions.forEach((q, qi) => {
+        const picked = document.querySelector(`input[name="lq-${qi}"]:checked`);
+        const fb = document.getElementById(`lq-fb-${qi}`);
+        fb.classList.remove('hidden');
+        if (picked && parseInt(picked.value, 10) === q.correct) {
+          score++; fb.className = 'text-xs font-semibold text-emerald-700'; fb.textContent = 'Richtig! ✓';
+        } else {
+          fb.className = 'text-xs font-semibold text-rose-700'; fb.textContent = `Falsch — richtig ist: „${q.options[q.correct]}“`;
+        }
+      });
+      if (score === LISTEN_EXERCISE.questions.length) {
+        state.skills.hoeren = Math.min(100, state.skills.hoeren + 8);
+        saveState();
+      }
+      showToast(`Hören score: ${score} / ${LISTEN_EXERCISE.questions.length}`);
+    });
+
+    // Init
+    switchTab(state.activeTab || 'tutor');
+  </script>
+</body>
+</html>
